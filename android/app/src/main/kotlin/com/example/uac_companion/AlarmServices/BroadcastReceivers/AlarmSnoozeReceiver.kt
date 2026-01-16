@@ -1,5 +1,7 @@
 package com.ccextractor.uac_companion
 
+import com.ccextractor.uac_companion.Utils.Preferences
+
 import android.app.*
 import android.content.*
 import android.os.Build
@@ -33,7 +35,11 @@ class AlarmSnoozeReceiver : BroadcastReceiver() {
         // Reschedule the alarm 5 minute ahead
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         // val triggerAtMillis = System.currentTimeMillis() + 300_000
-        val triggerAtMillis = System.currentTimeMillis() + 300_000
+        
+        //Preferences.kt added and AlarmSnoozeReceiver updated.
+        val snoozeMinutes = Preferences.getSnoozeDurationMinutes(context)
+        val triggerAtMillis = System.currentTimeMillis() + snoozeMinutes * 60 * 1000
+
 
         val snoozeIntent = Intent(context, AlarmBroadcastReceiver::class.java).apply {
             // putExtra("alarmId", alarmId)
