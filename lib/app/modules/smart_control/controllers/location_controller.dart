@@ -3,6 +3,8 @@ import 'package:get/get.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:uac_companion/app/modules/smart_control/controllers/smart_controls_controller.dart';
 import 'package:uac_companion/app/routes/app_routes.dart';
+import 'package:fl_location/fl_location.dart';
+
 
 class LocationController extends GetxController {
   static LocationController get to => Get.find();
@@ -15,10 +17,51 @@ class LocationController extends GetxController {
     {"label": "Cancel Away from Location", "type": 4},
   ];
 
-  //! need to change the defaultLatLng as user's current locaiton
-  static final LatLng defaultLatLng = LatLng(28.6139, 77.2090);
-  final MapController mapController = MapController();
-  var pickerLatLng = defaultLatLng.obs;
+  final LatLng fallbackLatLng = const LatLng(28.6139, 77.2090);
+  late Rx<LatLng> currentLatLng = fallbackLatLng.obs;
+
+  late Rx<LatLng> pickerLatLng = fallbackLatLng.obs;
+
+
+  @override
+  void onInit() {
+    super.onInit();
+    _fetchCurrentLocation();
+  }
+
+  Future<void> _fetchCurrentLocation() async {
+    try {
+      if (!await FlLocation.isLocationServicesEnabled) {
+        return;
+      }
+
+      var permission = await FlLocation.checkLocationPermission();
+      
+      if (permission == LocationPermission.deniedForever) {
+        return;
+      }
+
+      if (permission == LocationPermission.denied) {
+        permission = await FlLocation.requestLocationPermission();
+        if (permission == LocationPermission.denied || 
+            permission == LocationPermission.deniedForever) {
+          return;
+        }
+      }
+
+      final location = await FlLocation.getLocation(
+        accuracy: LocationAccuracy.best,
+        timeLimit: const Duration(seconds: 10),
+      );
+
+      final latLng = LatLng(location.latitude, location.longitude);
+      currentLatLng.value = latLng;
+      pickerLatLng.value = latLng;
+
+    } catch (e) {
+      // Use fallback location
+    }
+  }
 
   void onPickerScreenReady() {
     if (mapController.camera.center != pickerLatLng.value) {
@@ -27,7 +70,7 @@ class LocationController extends GetxController {
   }
 
   Future<void> onSelectCondition(int index) async {
-    pickerLatLng.value = defaultLatLng;
+    pickerLatLng.value = currentLatLng.value;
 
     final result = await Get.toNamed(AppRoutes.locationPicker);
 
