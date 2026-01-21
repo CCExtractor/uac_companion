@@ -20,12 +20,23 @@ class HomeController extends GetxController with WidgetsBindingObserver {
 
     //! if native receives alarm from phone then reload the UI
     const MethodChannel('uac_alarm_channel').setMethodCallHandler((call) async {
-      if (call.method == 'alarmsChanged') {
-        debugPrint(
-            'Flutter (Watch): Received alarmsChanged event. Reloading alarms.');
-        await loadAlarms();
+      switch (call.method) {
+        case 'alarmsChanged':
+          debugPrint(
+              'Flutter (Watch): Received alarmsChanged event. Reloading alarms.');
+          await loadAlarms();
+          break;
+
+        case 'restoreAlarms':
+          debugPrint('[BOOT] Restoring alarms after reboot');
+          await restoreAlarms();
+          break;
+
+        default:
+          debugPrint('Unknown method: ${call.method}');
       }
     });
+
   }
 
   //* Needed for the WidgetsBindingObserver to listen to app lifecycle changes
@@ -113,4 +124,22 @@ class HomeController extends GetxController with WidgetsBindingObserver {
       debugPrint('HomeController -> Alarm delete/cancel failed: $e');
     }
   }
+
+  Future<void> restoreAlarms() async {
+    // Fetch enabled alarms from local DB
+    final enabledAlarms =
+        (await alarmService.getAlarms()).where((a) => a.isEnabled).toList();
+
+    debugPrint('[BOOT] Found ${enabledAlarms.length} enabled alarms');
+
+    // Reschedule alarms using existing native logic
+    for (final alarm in enabledAlarms) {
+      try {
+        await platform.invokeMethod('scheduleAlarm');
+      } catch (e) {
+        debugPrint('[BOOT] Failed to reschedule alarm ${alarm.uniqueSyncId}: $e');
+      }
+    }
+  }
+
 }
