@@ -18,6 +18,8 @@ import com.ccextractor.uac_companion.communication.parseAlarm
 import com.ccextractor.uac_companion.communication.UACDataLayerListenerService
 
 class MainActivity : FlutterActivity() {
+    
+    private val RESTORE_ACTION = "RESTORE_ALARMS_AFTER_BOOT"
 
     private val CHANNEL = "uac_alarm_channel"
     private val NATIVE_TO_FLUTTER = "uac_kotlin_to_flutter"
@@ -86,7 +88,39 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
     }
+
+    private fun handleRestoreAfterBoot(intent: Intent?) {
+        if (intent?.action == RESTORE_ACTION) {
+            Log.d("MainActivity", "Restoring alarms after boot")
+
+            val engine = flutterEngine
+            if (engine == null) {
+                Log.w("MainActivity", "FlutterEngine not ready yet, skipping restore")
+                return
+            }
+
+            MethodChannel(
+                engine.dartExecutor.binaryMessenger,
+                CHANNEL
+            ).invokeMethod("restoreAlarms", null)
+        }
+    }
+
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        handleRestoreAfterBoot(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleRestoreAfterBoot(intent)
+    }
+
+
 
     private fun checkAndRequestPermissions() {
         val permissionsToRequest = mutableListOf<String>()
